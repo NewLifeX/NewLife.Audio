@@ -35,9 +35,9 @@ jobs:
     continue-on-error: true
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
     - name: Setup dotNET
-      uses: actions/setup-dotnet@v4
+      uses: actions/setup-dotnet@v6
       with:
         dotnet-version: 10.0.x
         cache: true
@@ -59,7 +59,7 @@ jobs:
         script: pwsh ./Samples/MobileSmoke/run-android.ps1 -Configuration Release -Mode ${{ github.event.inputs.mode || 'Jit' }}
     - name: Upload Android artifacts
       if: always()
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: mobile-android
         path: |
@@ -75,15 +75,15 @@ jobs:
     continue-on-error: true
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
     - name: Cache dotNET SDK + iOS workload
-      uses: actions/cache@v4
+      uses: actions/cache@v6
       with:
         # 命中时 setup-dotnet 会识别已安装版本并跳过下载，workload 也直接复用
         path: ~/.dotnet
         key: dotnet-ios-${{ runner.os }}-${{ runner.arch }}-10.0.402-10.0.400.1
     - name: Setup dotNET
-      uses: actions/setup-dotnet@v4
+      uses: actions/setup-dotnet@v6
       with:
         dotnet-version: 10.0.402
         cache: true
@@ -99,7 +99,7 @@ jobs:
       run: bash ./Samples/MobileSmoke/run-ios.sh
     - name: Upload iOS artifacts
       if: always()
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: mobile-ios
         path: Bin/MobileSmoke/artifacts/**
