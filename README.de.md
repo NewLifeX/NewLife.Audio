@@ -1,8 +1,6 @@
 # NewLife.Audio - Audio-Codec-Bibliothek
 
 ![GitHub top language](https://img.shields.io/github/languages/top/newlifex/NewLife.Audio?logo=github)
-
-
 ![GitHub License](https://img.shields.io/github/license/NewLifeX/NewLife.Audio?logo=github)
 ![NuGet Downloads](https://img.shields.io/nuget/dt/NewLife.Audio?logo=nuget)
 ![NuGet](https://img.shields.io/nuget/v/NewLife.Audio?logo=nuget)
