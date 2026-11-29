@@ -71,7 +71,9 @@ Nuget：NewLife.Audio
 - **YIN** 基频检测（频率、置信度与 MIDI 音符号）
 - **Hilbert** 解析信号与瞬时频率（包络、逐样本频率）
 - **瞬时特征**（零交叉率、自相关、谱平坦度）
-- **Chroma** 音高色度（12 维，L2 归一化）与 **MFCC** 梅尔倒谱
+- **Chroma** 音高色度（12 维，L2 归一化）与 **MFCC** 梅尔倒谱（含差分/CMN）
+- **Constant-Q** 对数频率分析与色度折叠
+- **Pitch tracking** YIN 逐帧音高跟踪（静音门限 + 中值平滑）
 - **均衡器**（10 段图示均衡 + 3 段音调，BiQuad 级联）
 - **BiQuad 滤波器**（RBJ 标准：LP/HP/BP/Notch/Peaking/LowShelf/HighShelf）
 - 动态范围压缩器（软拐点，RMS 包络）

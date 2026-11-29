@@ -64,6 +64,46 @@ public class MfccExtractorTests
         Assert.Equal(5, padded.Length);
     }
 
+    [Fact(DisplayName = "MFCC 差分 常量帧差分为0、线性帧差分约1")]
+    public void ComputeDeltas_ConstantAndRamp()
+    {
+        var constant = new[] { new Single[] { 1, 2, 3 }, new Single[] { 1, 2, 3 }, new Single[] { 1, 2, 3 } };
+        var constantDelta = MfccExtractor.ComputeDeltas(constant);
+        Assert.All(constantDelta, frame => Assert.All(frame, value => Assert.Equal(0f, value, 5)));
+
+        var ramp = new[] { new Single[] { 0 }, new Single[] { 1 }, new Single[] { 2 }, new Single[] { 3 }, new Single[] { 4 } };
+        var rampDelta = MfccExtractor.ComputeDeltas(ramp, 2);
+        Assert.Equal(1f, rampDelta[2][0], 4);
+    }
+
+    [Fact(DisplayName = "MFCC 倒谱均值归一化后各系数均值为0")]
+    public void CepstralMeanNormalize_ZeroMean()
+    {
+        var frames = new[]
+        {
+            new Single[] { 1, 10 },
+            new Single[] { 3, 20 },
+            new Single[] { 5, 30 },
+        };
+
+        var normalized = MfccExtractor.CepstralMeanNormalize(frames);
+
+        Assert.Equal(0.0, Mean(normalized, 0), 6);
+        Assert.Equal(0.0, Mean(normalized, 1), 6);
+        Assert.Equal(-2f, normalized[0][0], 5);
+    }
+
+    [Fact(DisplayName = "MFCC 差分拼接维度为26或39")]
+    public void ComputeWithDeltas_DimensionsCorrect()
+    {
+        var samples = CreateSine(440, 0.6f, 8000);
+        var extractor = new MfccExtractor(SampleRate);
+
+        Assert.Equal(26, extractor.ComputeWithDeltas(samples)[0].Length);
+        Assert.Equal(26, extractor.ComputeWithDeltas(samples, false)[0].Length);
+        Assert.Equal(39, extractor.ComputeWithDeltas(samples, true)[0].Length);
+    }
+
     private static Double Mean(Single[][] frames, Int32 index)
     {
         var sum = 0.0;

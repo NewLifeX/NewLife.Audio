@@ -69,7 +69,9 @@ Composable audio signal processing chain:
 - **YIN** pitch detection (frequency, confidence, MIDI note)
 - **Hilbert** analytic signal and instantaneous frequency
 - **Instantaneous features** (zero-crossing rate, autocorrelation, spectral flatness)
-- **Chroma** 12-dimensional pitch-class profile (L2-normalized) and **MFCC** mel cepstrum
+- **Chroma** 12-dimensional pitch-class profile (L2-normalized) and **MFCC** mel cepstrum (with deltas/CMN)
+- **Constant-Q** log-frequency analysis with chroma folding
+- **Pitch tracking** frame-wise YIN (silence gate + median smoothing)
 - **Equalizer** (10-band graphic + 3-band tone, BiQuad cascade)
 - **BiQuad filter** (RBJ standard: LP/HP/BP/Notch/Peaking/LowShelf/HighShelf)
 - Dynamic range compressor (soft-knee, RMS envelope)

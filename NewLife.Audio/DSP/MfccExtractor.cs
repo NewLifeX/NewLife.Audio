@@ -112,6 +112,81 @@ public sealed class MfccExtractor
 
         return frames.ToArray();
     }
+
+    /// <summary>计算 MFCC 并追加一阶（及可选二阶）差分</summary>
+    /// <param name="samples">时域采样（单声道）</param>
+    /// <param name="includeDeltaDelta">是否再追加二阶差分</param>
+    /// <param name="padTail">是否对末尾不足一帧的数据补零</param>
+    /// <returns>帧数 × (N / 2N / 3N) 的特征矩阵</returns>
+    public Single[][] ComputeWithDeltas(Single[] samples, Boolean includeDeltaDelta = false, Boolean padTail = false)
+    {
+        var frames = Compute(samples, padTail);
+        var delta = ComputeDeltas(frames);
+        if (!includeDeltaDelta) return Combine(frames, delta);
+
+        var deltaDelta = ComputeDeltas(delta);
+        return Combine(frames, delta, deltaDelta);
+    }
+
+    /// <summary>计算一阶差分（回归公式），边界帧按端点复制</summary>
+    /// <param name="frames">帧 × 系数的 MFCC 矩阵</param>
+    /// <param name="width">回归半宽，默认 2</param>
+    /// <returns>与输入同维度的差分矩阵</returns>
+    public static Single[][] ComputeDeltas(Single[][] frames, Int32 width = 2)
+    {
+        if (frames == null) throw new ArgumentNullException(nameof(frames));
+        if (width <= 0) throw new ArgumentOutOfRangeException(nameof(width));
+
+        var result = new Single[frames.Length][];
+        for (var t = 0; t < frames.Length; t++)
+        {
+            var frame = frames[t];
+            var deltas = new Single[frame.Length];
+            for (var c = 0; c < frame.Length; c++)
+            {
+                var sum = 0.0;
+                var denominator = 0.0;
+                for (var n = 1; n <= width; n++)
+                {
+                    var plus = frames[Math.Min(t + n, frames.Length - 1)][c];
+                    var minus = frames[Math.Max(t - n, 0)][c];
+                    sum += n * (plus - minus);
+                    denominator += 2.0 * n * n;
+                }
+                deltas[c] = (Single)(sum / denominator);
+            }
+            result[t] = deltas;
+        }
+
+        return result;
+    }
+
+    /// <summary>倒谱均值归一化。逐系数减去整段均值，抵消通道与增益差异</summary>
+    /// <param name="frames">帧 × 系数的 MFCC 矩阵</param>
+    /// <returns>归一化后的新矩阵</returns>
+    public static Single[][] CepstralMeanNormalize(Single[][] frames)
+    {
+        if (frames == null) throw new ArgumentNullException(nameof(frames));
+        if (frames.Length == 0) return [];
+
+        var count = frames[0].Length;
+        var means = new Double[count];
+        foreach (var frame in frames)
+            for (var c = 0; c < count; c++) means[c] += frame[c];
+
+        for (var c = 0; c < count; c++) means[c] /= frames.Length;
+
+        var result = new Single[frames.Length][];
+        for (var t = 0; t < frames.Length; t++)
+        {
+            var frame = frames[t];
+            var normalized = new Single[count];
+            for (var c = 0; c < count; c++) normalized[c] = (Single)(frame[c] - means[c]);
+            result[t] = normalized;
+        }
+
+        return result;
+    }
     #endregion
 
     #region 帧处理
@@ -176,6 +251,31 @@ public sealed class MfccExtractor
         }
 
         return filters;
+    }
+
+    private static Single[][] Combine(params Single[][][] parts)
+    {
+        if (parts.Length == 0) return [];
+        if (parts[0].Length == 0) return [];
+
+        var count = parts[0].Length;
+        var result = new Single[count][];
+        for (var t = 0; t < count; t++)
+        {
+            var size = 0;
+            foreach (var part in parts) size += part[t].Length;
+
+            var frame = new Single[size];
+            var index = 0;
+            foreach (var part in parts)
+            {
+                Array.Copy(part[t], 0, frame, index, part[t].Length);
+                index += part[t].Length;
+            }
+            result[t] = frame;
+        }
+
+        return result;
     }
 
     private static Double ToMel(Double frequency) => 2595 * Math.Log10(1 + frequency / 700.0);

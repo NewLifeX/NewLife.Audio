@@ -1,6 +1,6 @@
 # DSP-音频处理DSP
 
-> 版本：v1.6 | 日期：2026-11-29 | [← 返回 README](../README.zh-CN.md) | [English README](../README.md)
+> 版本：v1.7 | 日期：2026-11-29 | [← 返回 README](../README.zh-CN.md) | [English README](../README.md)
 > 需求对应：[需求文档](需求文档.md) 第 4 章 | 功能清单：[模块清单](模块清单.md)
 
 ---
@@ -42,7 +42,10 @@
 | `AnalyticSignal` | 解析信号：频域掩码 Hilbert，输出包络、展开相位与瞬时频率 |
 | `InstantaneousFeatures` | 瞬时特征：零交叉率、归一化自相关与谱平坦度 |
 | `ChromaExtractor` | 音高色度：STFT bin 按 MIDI 音高类聚合成 12 维向量 |
-| `MfccExtractor` | MFCC：预加重 + 梅尔滤波器组 + 对数 + DCT-II |
+| `MfccExtractor` | MFCC：预加重 + 梅尔滤波器组 + 对数 + DCT-II，附差分与倒谱均值归一化 |
+| `ConstantQTransform` | 常 Q 变换：对数频率轴、按频率变化的窗长，支持色度折叠 |
+| `PitchTracker` | 音高跟踪：逐帧 YIN + 静音门限 + 流式输入 + 中值平滑 |
+| `PitchFrame` | 音高跟踪帧：时间、基频、置信度与 RMS |
 | `Equalizer` | 均衡器：多段参数均衡，低架/峰值/高架组合 |
 | `BiQuadFilter` | BiQuad 滤波器：低通/高通/带通/带阻/峰值/低架/高架 |
 | `DynamicCompressor` | 压缩器：阈值/压缩比/启音/释放/增益补偿 |
@@ -111,7 +114,9 @@ flowchart LR
     C --> E[InstantaneousFeatures<br/>谱平坦度]
     A --> F[InstantaneousFeatures<br/>ZCR / 自相关]
     A --> G[Hilbert 解析信号<br/>包络 + 瞬时频率]
-    A --> H[MfccExtractor<br/>梅尔倒谱]
+    A --> H[MfccExtractor<br/>梅尔倒谱 + 差分/CMN]
+    A --> I[ConstantQTransform<br/>对数频率谱 + 色度]
+    A --> J[PitchTracker<br/>逐帧 YIN + 平滑]
 ```
 
 ### 3.5 重采样流程
@@ -220,6 +225,8 @@ pipeline.Source = source;   // 上游数据源
 | 频谱帧提供窗增益补偿后的幅度 | 不同窗的相干增益不同，直接比较加窗幅度会失真；`GetAmplitude` 除以窗和，1 kHz 满幅正弦可还原到 0.8 |
 | 色度基于 STFT 近似而非完整 CQT | 复用现有 FFT 内核、零新依赖；低音区频率分辨率有限，严格对数分析留待后续 Constant-Q |
 | MFCC 使用正交 DCT-II | 与 librosa 的倒谱尺度一致，c0 只反映帧能量；滤波器组在构造时预计算，逐帧只做乘加 |
+| CQT 用逐频点时域核而非多相滤波器组 | 实现简单、音高对齐直观，核按窗和归一化后可直接读幅度；低频窗长导致计算量上升，适合离线或稀疏帧分析 |
+| 音高跟踪带能量门限与中值平滑 | YIN 在低能量帧容易输出随机八度，先用 RMS 门限挡住静音，再用中值滤波去掉单帧跳变 |
 
 ---
 
