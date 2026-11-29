@@ -74,11 +74,13 @@ Nuget：NewLife.Audio
 - **Chroma** 音高色度（12 维，L2 归一化）与 **MFCC** 梅尔倒谱（含差分/CMN）
 - **Constant-Q** 对数频率分析与色度折叠
 - **Pitch tracking** YIN 逐帧音高跟踪（静音门限 + 中值平滑）
+- **起音检测**（谱通量 + 自适应峰值）与 **BPM** 速度估计
+- **DTW** 动态时间规整（Sakoe-Chiba 带宽，多维特征）
 - **均衡器**（10 段图示均衡 + 3 段音调，BiQuad 级联）
 - **BiQuad 滤波器**（RBJ 标准：LP/HP/BP/Notch/Peaking/LowShelf/HighShelf）
 - 动态范围压缩器（软拐点，RMS 包络）
 - 淡入/淡出与交叉淡化（线性/对数/余弦）
-- 变速与变调（相位声码器，保持音高）
+- 变速与变调（相位声码器 + 相位锁定，保持音高）
 - 可串联的 `IAudioProcessor` + `AudioPipeline`
 
 ### 🗣️ 语音处理（VOP）

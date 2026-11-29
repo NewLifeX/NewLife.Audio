@@ -72,11 +72,13 @@ Composable audio signal processing chain:
 - **Chroma** 12-dimensional pitch-class profile (L2-normalized) and **MFCC** mel cepstrum (with deltas/CMN)
 - **Constant-Q** log-frequency analysis with chroma folding
 - **Pitch tracking** frame-wise YIN (silence gate + median smoothing)
+- **Onset detection** (spectral flux + adaptive peaks) and **BPM** tempo estimation
+- **DTW** alignment (Sakoe-Chiba band, multi-dimensional features)
 - **Equalizer** (10-band graphic + 3-band tone, BiQuad cascade)
 - **BiQuad filter** (RBJ standard: LP/HP/BP/Notch/Peaking/LowShelf/HighShelf)
 - Dynamic range compressor (soft-knee, RMS envelope)
 - Fade in/out & crossfade (linear/log/cosine)
-- Speed change & pitch shift (phase vocoder, pitch-preserving)
+- Speed change & pitch shift (phase vocoder with phase locking, pitch-preserving)
 - Chainable `IAudioProcessor` + `AudioPipeline`
 
 ### 🗣️ Speech Processing (VOP)

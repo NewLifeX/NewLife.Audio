@@ -125,6 +125,32 @@ public class PhaseVocoderTests
         Assert.InRange(EstimateFrequency(output), 215, 225);
     }
 
+    [Fact(DisplayName = "相位锁定 变速后双音分量仍保留")]
+    public void PhaseLocking_MultiTone_PreservesPartials()
+    {
+        const Int32 size = 4096;
+        var input = new Single[SampleRate];
+        for (var i = 0; i < input.Length; i++)
+        {
+            input[i] = 0.4f * (Single)Math.Sin(2 * Math.PI * 440 * i / SampleRate)
+                     + 0.4f * (Single)Math.Sin(2 * Math.PI * 660 * i / SampleRate);
+        }
+
+        var vocoder = new PhaseVocoder(2f, CreateFormat(1)) { Source = new ArraySource(input) };
+        var output = ReadAll(vocoder, 1024);
+        var segment = new Single[size];
+        Array.Copy(output, (output.Length - size) / 2, segment, 0, size);
+
+        var analyzer = new FftAnalyzer(size, FftAnalyzer.WindowType.Hann, CreateFormat(1));
+        var magnitudes = analyzer.ComputeMagnitudeSpectrum(segment);
+
+        var global = 0f;
+        foreach (var value in magnitudes) if (value > global) global = value;
+
+        Assert.True(magnitudes[(Int32)Math.Round(440.0 * size / SampleRate)] > global * 0.2f, "440 Hz 分量丢失");
+        Assert.True(magnitudes[(Int32)Math.Round(660.0 * size / SampleRate)] > global * 0.2f, "660 Hz 分量丢失");
+    }
+
     #region 辅助
     private static AudioFormat CreateFormat(Int32 channels) => new() { SampleRate = SampleRate, Channels = channels };
 

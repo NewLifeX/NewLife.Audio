@@ -66,6 +66,9 @@ public sealed class PhaseVocoder : IAudioProcessor
 
     /// <summary>合成帧移，约等于 HopSize / SpeedRatio</summary>
     public Int32 SynthesisHop => _synHop;
+
+    /// <summary>是否启用相位锁定。以谱峰为锚，保持同一峰区内的相对相位，减少变速后的相位散乱</summary>
+    public Boolean PhaseLocking { get; set; } = true;
     #endregion
 
     #region 构造
@@ -205,6 +208,8 @@ public sealed class PhaseVocoder : IAudioProcessor
 
                 var magnitude = (Single)Math.Sqrt(re * re + im * im);
                 var phase = Math.Atan2(im, re);
+                state.Magnitude[k] = magnitude;
+                state.Phase[k] = (Single)phase;
 
                 if (!state.Started)
                 {
@@ -218,11 +223,17 @@ public sealed class PhaseVocoder : IAudioProcessor
                     state.SumPhase[k] += omega * _hopRatio;
                 }
                 state.LastPhase[k] = phase;
-
-                state.Real[k] = magnitude * (Single)Math.Cos(state.SumPhase[k]);
-                state.Imag[k] = magnitude * (Single)Math.Sin(state.SumPhase[k]);
             }
             state.Started = true;
+
+            if (PhaseLocking) ApplyPhaseLocking(state, n);
+
+            // 由幅度与合成相位重建频谱
+            for (var k = 1; k < bins - 1; k++)
+            {
+                state.Real[k] = state.Magnitude[k] * (Single)Math.Cos(state.SumPhase[k]);
+                state.Imag[k] = state.Magnitude[k] * (Single)Math.Sin(state.SumPhase[k]);
+            }
 
             // 恢复共轭对称并逆变换
             for (var k = 1; k < n / 2; k++)
@@ -260,6 +271,37 @@ public sealed class PhaseVocoder : IAudioProcessor
         _outFifo.Write(_frameOut, 0, _synHop * ch);
     }
 
+    private static void ApplyPhaseLocking(ChannelState state, Int32 fftSize)
+    {
+        var bins = fftSize / 2 + 1;
+        var magnitudes = state.Magnitude;
+
+        // 找局部谱峰（排除直流与奈奎斯特）
+        var peakCount = 0;
+        for (var k = 1; k < bins - 1; k++)
+        {
+            if (magnitudes[k] > magnitudes[k - 1] && magnitudes[k] >= magnitudes[k + 1])
+                state.Peaks[peakCount++] = k;
+        }
+        if (peakCount == 0) return;
+
+        // 以相邻峰的中点为界，把同一峰区内的相位锁到峰上
+        var start = 1;
+        for (var i = 0; i < peakCount; i++)
+        {
+            var peak = state.Peaks[i];
+            var end = i + 1 < peakCount ? (peak + state.Peaks[i + 1]) / 2 : bins - 2;
+            if (end < start) continue;
+
+            for (var k = start; k <= end; k++)
+            {
+                if (k != peak)
+                    state.SumPhase[k] = state.SumPhase[peak] + (state.Phase[k] - state.Phase[peak]);
+            }
+            start = end + 1;
+        }
+    }
+
     private static Single PrincArg(Double phase)
     {
         const Double twoPi = 2 * Math.PI;
@@ -286,6 +328,9 @@ public sealed class PhaseVocoder : IAudioProcessor
         public readonly Single[] Imag;
         public readonly Double[] LastPhase;
         public readonly Double[] SumPhase;
+        public readonly Single[] Magnitude;
+        public readonly Single[] Phase;
+        public readonly Int32[] Peaks;
         public readonly Single[] Ola;
         public readonly Single[] Weight;
         public Boolean Started;
@@ -298,6 +343,9 @@ public sealed class PhaseVocoder : IAudioProcessor
             Imag = new Single[fftSize];
             LastPhase = new Double[bins];
             SumPhase = new Double[bins];
+            Magnitude = new Single[bins];
+            Phase = new Single[bins];
+            Peaks = new Int32[bins];
             Ola = new Single[fftSize];
             Weight = new Single[fftSize];
         }
@@ -309,6 +357,8 @@ public sealed class PhaseVocoder : IAudioProcessor
             Array.Clear(Imag, 0, Imag.Length);
             Array.Clear(LastPhase, 0, LastPhase.Length);
             Array.Clear(SumPhase, 0, SumPhase.Length);
+            Array.Clear(Magnitude, 0, Magnitude.Length);
+            Array.Clear(Phase, 0, Phase.Length);
             Array.Clear(Ola, 0, Ola.Length);
             Array.Clear(Weight, 0, Weight.Length);
             Started = false;

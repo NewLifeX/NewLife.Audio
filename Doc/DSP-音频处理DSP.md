@@ -1,6 +1,6 @@
 # DSP-音频处理DSP
 
-> 版本：v1.7 | 日期：2026-11-29 | [← 返回 README](../README.zh-CN.md) | [English README](../README.md)
+> 版本：v1.8 | 日期：2026-11-29 | [← 返回 README](../README.zh-CN.md) | [English README](../README.md)
 > 需求对应：[需求文档](需求文档.md) 第 4 章 | 功能清单：[模块清单](模块清单.md)
 
 ---
@@ -36,7 +36,7 @@
 | `StftAnalyzer` | 短时傅里叶分析：按 hop 连续分帧、加窗输出复数半谱，支持零填充、离线与流式分帧 |
 | `StftFrame` | STFT 频谱帧：采样偏移、时间戳、频率分辨率、窗增益与幅度/相位查询 |
 | `StftSynthesizer` | STFT 重叠相加合成：逐样本窗平方和归一化，可将未修改频谱近似精确重建 |
-| `PhaseVocoder` | 相位声码器：逐声道相位推进实现变速不变调，跨 Read 调用保留相位与重叠区 |
+| `PhaseVocoder` | 相位声码器：逐声道相位推进实现变速不变调，跨 Read 调用保留相位与重叠区，可选相位锁定 |
 | `YinPitchDetector` | YIN 基频检测：差分函数 + CMND + 阈值 + 抛物线插值，输出频率与置信度 |
 | `PitchResult` | 基频检测结果：频率、置信度、MIDI 音符号 |
 | `AnalyticSignal` | 解析信号：频域掩码 Hilbert，输出包络、展开相位与瞬时频率 |
@@ -46,6 +46,9 @@
 | `ConstantQTransform` | 常 Q 变换：对数频率轴、按频率变化的窗长，支持色度折叠 |
 | `PitchTracker` | 音高跟踪：逐帧 YIN + 静音门限 + 流式输入 + 中值平滑 |
 | `PitchFrame` | 音高跟踪帧：时间、基频、置信度与 RMS |
+| `OnsetDetector` | 起音检测：谱通量新奇函数 + 自适应峰值 + 自相关 BPM |
+| `DynamicTimeWarping` | 动态时间规整：一维/多维特征、Sakoe-Chiba 带宽与路径回溯 |
+| `DtwResult` | 规整结果：累积距离、平均距离与对齐路径 |
 | `Equalizer` | 均衡器：多段参数均衡，低架/峰值/高架组合 |
 | `BiQuadFilter` | BiQuad 滤波器：低通/高通/带通/带阻/峰值/低架/高架 |
 | `DynamicCompressor` | 压缩器：阈值/压缩比/启音/释放/增益补偿 |
@@ -117,6 +120,8 @@ flowchart LR
     A --> H[MfccExtractor<br/>梅尔倒谱 + 差分/CMN]
     A --> I[ConstantQTransform<br/>对数频率谱 + 色度]
     A --> J[PitchTracker<br/>逐帧 YIN + 平滑]
+    C --> K[OnsetDetector<br/>谱通量 + 峰值 + BPM]
+    E --> L[DynamicTimeWarping<br/>特征序列对齐]
 ```
 
 ### 3.5 重采样流程
@@ -227,6 +232,9 @@ pipeline.Source = source;   // 上游数据源
 | MFCC 使用正交 DCT-II | 与 librosa 的倒谱尺度一致，c0 只反映帧能量；滤波器组在构造时预计算，逐帧只做乘加 |
 | CQT 用逐频点时域核而非多相滤波器组 | 实现简单、音高对齐直观，核按窗和归一化后可直接读幅度；低频窗长导致计算量上升，适合离线或稀疏帧分析 |
 | 音高跟踪带能量门限与中值平滑 | YIN 在低能量帧容易输出随机八度，先用 RMS 门限挡住静音，再用中值滤波去掉单帧跳变 |
+| 相位声码器默认开启相位锁定 | 相邻 bin 按谱峰锁定相对相位，瞬态不再被各 bin 独立推进打散；纯音无相邻能量时锁定不改变结果 |
+| DTW 带宽小于长度差时自动放宽 | Sakoe-Chiba 约束用于限制路径偏离对角线，但长度差本身要求最小带宽，否则无可行路径 |
+| 起音阈值取局部均值增量而非全局阈值 | 音乐动态范围大，全局阈值会漏掉弱起音或把噪声当起音；局部统计随段落自适应 |
 
 ---
 
