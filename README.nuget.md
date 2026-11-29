@@ -67,11 +67,13 @@ Composable audio signal processing chain:
 - Volume control & gain (linear / logarithmic)
 - Multi-source mixing with normalization
 - **FFT** spectrum analysis (Cooley-Tukey, Hann/Hamming/Blackman windows)
+- **STFT** short-time Fourier analysis (framing, windowing, overlap-add reconstruction, streaming)
+- **YIN** pitch detection (frequency, confidence, MIDI note)
 - **Equalizer** (10-band graphic + 3-band tone, BiQuad cascade)
 - **BiQuad filter** (RBJ standard: LP/HP/BP/Notch/Peaking/LowShelf/HighShelf)
 - Dynamic range compressor (soft-knee, RMS envelope)
 - Fade in/out & crossfade (linear/log/cosine)
-- Speed change (OLA) & pitch shift
+- Speed change & pitch shift (phase vocoder, pitch-preserving)
 - Chainable `IAudioProcessor` + `AudioPipeline`
 
 ### 🗣️ Speech Processing (VOP)

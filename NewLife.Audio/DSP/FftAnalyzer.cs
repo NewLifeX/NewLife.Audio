@@ -11,9 +11,7 @@ public class FftAnalyzer : IAudioProcessor
     private readonly AudioFormat _outputFormat;
     private readonly Int32 _fftSize;
     private readonly Single[] _window;
-    private readonly Int32[] _bitReversed;
-    private readonly Single[] _cosTable;
-    private readonly Single[] _sinTable;
+    private readonly FftEngine _fft;
 
     /// <summary>FFT 点数（2的幂）</summary>
     public Int32 FftSize => _fftSize;
@@ -53,24 +51,9 @@ public class FftAnalyzer : IAudioProcessor
         _outputFormat = _inputFormat.Clone();
         _fftSize = fftSize;
 
-        // 预计算窗口
-        _window = BuildWindow(fftSize, windowType);
-
-        // 预计算位反转索引
-        _bitReversed = new Int32[fftSize];
-        var bits = (Int32)Math.Log(fftSize, 2);
-        for (var i = 0; i < fftSize; i++)
-            _bitReversed[i] = BitReverse(i, bits);
-
-        // 预计算旋转因子
-        _cosTable = new Single[fftSize / 2];
-        _sinTable = new Single[fftSize / 2];
-        for (var i = 0; i < fftSize / 2; i++)
-        {
-            var angle = -2.0 * Math.PI * i / fftSize;
-            _cosTable[i] = (Single)Math.Cos(angle);
-            _sinTable[i] = (Single)Math.Sin(angle);
-        }
+        // 预计算窗口与 FFT 引擎
+        _window = WindowFunctions.Build(fftSize, windowType);
+        _fft = new FftEngine(fftSize);
     }
 
     /// <summary>读取处理后的数据（传递原始数据，不改变）</summary>
@@ -91,12 +74,8 @@ public class FftAnalyzer : IAudioProcessor
         var real = new Single[_fftSize];
         var imag = new Single[_fftSize];
 
-        // 加窗 + 拷贝到实部
-        for (var i = 0; i < Math.Min(samples.Length, _fftSize); i++)
-            real[_bitReversed[i]] = samples[i] * _window[i];
-
-        // 原位 FFT
-        FftInPlace(real, imag, false);
+        // 加窗并行正向 FFT
+        _fft.Forward(samples, 0, Math.Min(samples.Length, _fftSize), real, imag, _window);
 
         // 计算幅度谱
         var spectrum = new Single[_fftSize / 2 + 1];
@@ -131,10 +110,7 @@ public class FftAnalyzer : IAudioProcessor
         real = new Single[_fftSize];
         imag = new Single[_fftSize];
 
-        for (var i = 0; i < Math.Min(samples.Length, _fftSize); i++)
-            real[_bitReversed[i]] = samples[i] * _window[i];
-
-        FftInPlace(real, imag, false);
+        _fft.Forward(samples, 0, Math.Min(samples.Length, _fftSize), real, imag, _window);
     }
 
     /// <summary>逆 FFT 变换（复数频谱 → 时域信号）</summary>
@@ -143,89 +119,10 @@ public class FftAnalyzer : IAudioProcessor
     /// <returns>时域采样数据（长度 = fftSize）</returns>
     public Single[] ComputeInverseFft(Single[] real, Single[] imag)
     {
-        // 位反转排序
-        var re = new Single[_fftSize];
-        var im = new Single[_fftSize];
-        for (var i = 0; i < _fftSize; i++)
-        {
-            re[_bitReversed[i]] = real[i];
-            im[_bitReversed[i]] = imag[i];
-        }
-
-        FftInPlace(re, im, true);
-
         // 由于正向 FFT 加了窗，IFFT 后无需叠加窗（由 OLA 负责）
+        var re = (Single[])real.Clone();
+        var im = (Single[])imag.Clone();
+        _fft.Inverse(re, im);
         return re;
     }
-
-    #region FFT 核心
-
-    private void FftInPlace(Single[] real, Single[] imag, Boolean inverse)
-    {
-        var n = _fftSize;
-        for (var len = 2; len <= n; len <<= 1)
-        {
-            var halfLen = len >> 1;
-            var step = n / len;
-            for (var i = 0; i < n; i += len)
-            {
-                for (var j = 0; j < halfLen; j++)
-                {
-                    var twiddleIdx = j * step;
-                    var cos = _cosTable[twiddleIdx];
-                    var sin = inverse ? -_sinTable[twiddleIdx] : _sinTable[twiddleIdx];
-
-                    var tReal = real[i + j + halfLen] * cos - imag[i + j + halfLen] * sin;
-                    var tImag = real[i + j + halfLen] * sin + imag[i + j + halfLen] * cos;
-
-                    real[i + j + halfLen] = real[i + j] - tReal;
-                    imag[i + j + halfLen] = imag[i + j] - tImag;
-                    real[i + j] += tReal;
-                    imag[i + j] += tImag;
-                }
-            }
-        }
-
-        if (inverse)
-        {
-            for (var i = 0; i < n; i++)
-            {
-                real[i] /= n;
-                imag[i] /= n;
-            }
-        }
-    }
-
-    private static Int32 BitReverse(Int32 x, Int32 bits)
-    {
-        var y = 0;
-        for (var i = 0; i < bits; i++)
-        {
-            y = (y << 1) | (x & 1);
-            x >>= 1;
-        }
-        return y;
-    }
-
-    #endregion
-
-    #region 窗函数
-
-    private static Single[] BuildWindow(Int32 size, WindowType type)
-    {
-        var window = new Single[size];
-        for (var i = 0; i < size; i++)
-        {
-            window[i] = type switch
-            {
-                WindowType.Hann => 0.5f * (1 - (Single)Math.Cos(2 * Math.PI * i / (size - 1))),
-                WindowType.Hamming => 0.54f - 0.46f * (Single)Math.Cos(2 * Math.PI * i / (size - 1)),
-                WindowType.Blackman => 0.42f - 0.5f * (Single)Math.Cos(2 * Math.PI * i / (size - 1)) + 0.08f * (Single)Math.Cos(4 * Math.PI * i / (size - 1)),
-                _ => 1.0f, // Rectangular
-            };
-        }
-        return window;
-    }
-
-    #endregion
 }

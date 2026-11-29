@@ -67,11 +67,13 @@ Nuget：NewLife.Audio
 - 音量控制与增益（线性 / 对数）
 - 多源混音与归一化
 - **FFT** 频谱分析（Cooley-Tukey，Hann/Hamming/Blackman 窗）
+- **STFT** 短时傅里叶分析（分帧 + 窗 + 重叠相加重建，支持流式分帧）
+- **YIN** 基频检测（频率、置信度与 MIDI 音符号）
 - **均衡器**（10 段图示均衡 + 3 段音调，BiQuad 级联）
 - **BiQuad 滤波器**（RBJ 标准：LP/HP/BP/Notch/Peaking/LowShelf/HighShelf）
 - 动态范围压缩器（软拐点，RMS 包络）
 - 淡入/淡出与交叉淡化（线性/对数/余弦）
-- 变速（OLA）与变调
+- 变速与变调（相位声码器，保持音高）
 - 可串联的 `IAudioProcessor` + `AudioPipeline`
 
 ### 🗣️ 语音处理（VOP）

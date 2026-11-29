@@ -1,6 +1,6 @@
 # DSP-音频处理DSP
 
-> 版本：v1.4 | 日期：2026-10-26 | [← 返回 README](../README.zh-CN.md) | [English README](../README.md)
+> 版本：v1.5 | 日期：2026-11-29 | [← 返回 README](../README.zh-CN.md) | [English README](../README.md)
 > 需求对应：[需求文档](需求文档.md) 第 4 章 | 功能清单：[模块清单](模块清单.md)
 
 ---
@@ -33,12 +33,18 @@
 | `VolumeControl` | 音量控制：线性/对数增益，静音检测，峰值限幅 |
 | `AudioMixer` | 混音器：多通道加权混合，32-bit 累加后归一化 |
 | `FftAnalyzer` | FFT 分析：窗函数、幅度谱/功率谱、频率分辨率 |
+| `StftAnalyzer` | 短时傅里叶分析：按 hop 连续分帧、加窗输出复数半谱，支持离线与流式分帧 |
+| `StftFrame` | STFT 频谱帧：采样偏移、时间戳、频率分辨率、幅度/相位查询 |
+| `StftSynthesizer` | STFT 重叠相加合成：逐样本窗平方和归一化，可将未修改频谱近似精确重建 |
+| `PhaseVocoder` | 相位声码器：逐声道相位推进实现变速不变调，跨 Read 调用保留相位与重叠区 |
+| `YinPitchDetector` | YIN 基频检测：差分函数 + CMND + 阈值 + 抛物线插值，输出频率与置信度 |
+| `PitchResult` | 基频检测结果：频率、置信度、MIDI 音符号 |
 | `Equalizer` | 均衡器：多段参数均衡，低架/峰值/高架组合 |
 | `BiQuadFilter` | BiQuad 滤波器：低通/高通/带通/带阻/峰值/低架/高架 |
 | `DynamicCompressor` | 压缩器：阈值/压缩比/启音/释放/增益补偿 |
 | `FadeProcessor` | 淡入淡出：线性/对数/余弦曲线 |
-| `PitchShifter` | 变调器：改变音高保持速度 |
-| `SpeedChanger` | 变速器：改变播放速度（可选是否保持音高） |
+| `PitchShifter` | 变调器：相位声码器时间伸缩 + 重采样，改变音高保持时长 |
+| `SpeedChanger` | 变速器：相位声码器变速，保持音高 |
 
 ---
 
@@ -77,7 +83,21 @@ sequenceDiagram
     Mixer-->>App: 混合输出
 ```
 
-### 3.3 重采样流程
+### 3.3 STFT 分析与相位声码器流程
+
+```mermaid
+flowchart LR
+    A[输入 float32] --> B[按 hop 分帧 + 加窗]
+    B --> C[FFT → 复数半谱]
+    C --> D{分析还是变速}
+    D -->|分析| E[StftFrame 序列]
+    E --> F[StftSynthesizer<br/>窗平方和归一化 + OLA]
+    D -->|变速| G[相位差 → 真实频率<br/>合成相位 += ω·Hs/Ha]
+    G --> H[IFFT + 合成窗 + OLA]
+    H --> I[按窗平方和归一化输出]
+```
+
+### 3.4 重采样流程
 
 ```mermaid
 flowchart TD
@@ -176,6 +196,9 @@ pipeline.Source = source;   // 上游数据源
 | WaveOut/WASAPI 等播放后端不实现 `IAudioProcessor` | 播放器是**推模式**（`Write(Byte[])`），DSP 链是**拉模式**（`Read()`）；两者在管线终点由调用方衔接，避免把推/拉两种时序混在一个接口里 |
 | 混音器同步等待所有输入 | 避免异步时序复杂性。多源时间对齐由调用方保证 |
 | BiQuad 滤波器使用 Robert Bristow-Johnson 公式 | 系数计算标准、稳定，业界广泛使用该算法 |
+| STFT 合成按逐样本窗平方和归一化 | 不依赖“窗必须满足 COLA”的前提，Hann 任意 hop 与首尾边界都能重建，代价是每样本一次除法 |
+| 变速变调统一走相位声码器 | 原 OLA 实现跨块丢重叠、增益随速度比放大；声码器以相位推进保持音高，且分析/合成可复用同一套 FFT 内核 |
+| 相位声码器逐声道独立处理 | 交错流按声道拆分状态，避免立体声左右声道互相污染；代价是状态内存随声道数线性增长 |
 
 ---
 
