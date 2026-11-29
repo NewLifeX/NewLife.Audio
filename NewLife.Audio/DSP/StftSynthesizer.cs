@@ -10,6 +10,7 @@ public sealed class StftSynthesizer
 {
     #region 字段
     private readonly Int32 _fftSize;
+    private readonly Int32 _frameSize;
     private readonly Int32 _hopSize;
     private readonly Int32 _sampleRate;
     private readonly FftAnalyzer.WindowType _windowType;
@@ -20,6 +21,9 @@ public sealed class StftSynthesizer
     #region 属性
     /// <summary>FFT 点数</summary>
     public Int32 FftSize => _fftSize;
+
+    /// <summary>窗长（每帧实际重建的样本数）</summary>
+    public Int32 FrameSize => _frameSize;
 
     /// <summary>帧移</summary>
     public Int32 HopSize => _hopSize;
@@ -34,21 +38,25 @@ public sealed class StftSynthesizer
     #region 构造
     /// <summary>初始化 STFT 合成器</summary>
     /// <param name="fftSize">FFT 点数（2 的幂）</param>
-    /// <param name="hopSize">帧移，默认 fftSize/4</param>
+    /// <param name="hopSize">帧移，默认 frameSize/4</param>
     /// <param name="windowType">窗函数类型，需与分析端一致</param>
     /// <param name="sampleRate">采样率（Hz）</param>
-    public StftSynthesizer(Int32 fftSize = 1024, Int32 hopSize = 0, FftAnalyzer.WindowType windowType = FftAnalyzer.WindowType.Hann, Int32 sampleRate = 16000)
+    /// <param name="frameSize">窗长，0 表示等于 fftSize。需与分析端一致</param>
+    public StftSynthesizer(Int32 fftSize = 1024, Int32 hopSize = 0, FftAnalyzer.WindowType windowType = FftAnalyzer.WindowType.Hann, Int32 sampleRate = 16000, Int32 frameSize = 0)
     {
         if (fftSize < 2 || (fftSize & (fftSize - 1)) != 0) throw new ArgumentOutOfRangeException(nameof(fftSize), "FFT size must be a power of two greater than one.");
-        if (hopSize <= 0) hopSize = fftSize / 4;
-        if (hopSize > fftSize) throw new ArgumentOutOfRangeException(nameof(hopSize), "Hop size must not exceed FFT size.");
+        if (frameSize <= 0) frameSize = fftSize;
+        if (frameSize > fftSize) throw new ArgumentOutOfRangeException(nameof(frameSize), "Frame size must not exceed FFT size.");
+        if (hopSize <= 0) hopSize = frameSize / 4;
+        if (hopSize > frameSize) throw new ArgumentOutOfRangeException(nameof(hopSize), "Hop size must not exceed frame size.");
         if (sampleRate <= 0) throw new ArgumentOutOfRangeException(nameof(sampleRate));
 
         _fftSize = fftSize;
+        _frameSize = frameSize;
         _hopSize = hopSize;
         _sampleRate = sampleRate;
         _windowType = windowType;
-        _window = WindowFunctions.Build(fftSize, windowType);
+        _window = WindowFunctions.Build(frameSize, windowType);
         _fft = new FftEngine(fftSize);
     }
     #endregion
@@ -64,7 +72,7 @@ public sealed class StftSynthesizer
         if (frames.Count == 0) return [];
 
         var count = frames.Count;
-        if (outputLength <= 0) outputLength = (count - 1) * _hopSize + _fftSize;
+        if (outputLength <= 0) outputLength = (count - 1) * _hopSize + _frameSize;
 
         var acc = new Double[outputLength];
         var weight = new Double[outputLength];
@@ -92,7 +100,7 @@ public sealed class StftSynthesizer
             _fft.Inverse(real, imag);
 
             var pos = f * _hopSize;
-            var n = Math.Min(_fftSize, outputLength - pos);
+            var n = Math.Min(_frameSize, outputLength - pos);
             for (var i = 0; i < n; i++)
             {
                 var w = _window[i];

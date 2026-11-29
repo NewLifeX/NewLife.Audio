@@ -1,6 +1,6 @@
 # DSP-音频处理DSP
 
-> 版本：v1.5 | 日期：2026-11-29 | [← 返回 README](../README.zh-CN.md) | [English README](../README.md)
+> 版本：v1.6 | 日期：2026-11-29 | [← 返回 README](../README.zh-CN.md) | [English README](../README.md)
 > 需求对应：[需求文档](需求文档.md) 第 4 章 | 功能清单：[模块清单](模块清单.md)
 
 ---
@@ -33,12 +33,16 @@
 | `VolumeControl` | 音量控制：线性/对数增益，静音检测，峰值限幅 |
 | `AudioMixer` | 混音器：多通道加权混合，32-bit 累加后归一化 |
 | `FftAnalyzer` | FFT 分析：窗函数、幅度谱/功率谱、频率分辨率 |
-| `StftAnalyzer` | 短时傅里叶分析：按 hop 连续分帧、加窗输出复数半谱，支持离线与流式分帧 |
-| `StftFrame` | STFT 频谱帧：采样偏移、时间戳、频率分辨率、幅度/相位查询 |
+| `StftAnalyzer` | 短时傅里叶分析：按 hop 连续分帧、加窗输出复数半谱，支持零填充、离线与流式分帧 |
+| `StftFrame` | STFT 频谱帧：采样偏移、时间戳、频率分辨率、窗增益与幅度/相位查询 |
 | `StftSynthesizer` | STFT 重叠相加合成：逐样本窗平方和归一化，可将未修改频谱近似精确重建 |
 | `PhaseVocoder` | 相位声码器：逐声道相位推进实现变速不变调，跨 Read 调用保留相位与重叠区 |
 | `YinPitchDetector` | YIN 基频检测：差分函数 + CMND + 阈值 + 抛物线插值，输出频率与置信度 |
 | `PitchResult` | 基频检测结果：频率、置信度、MIDI 音符号 |
+| `AnalyticSignal` | 解析信号：频域掩码 Hilbert，输出包络、展开相位与瞬时频率 |
+| `InstantaneousFeatures` | 瞬时特征：零交叉率、归一化自相关与谱平坦度 |
+| `ChromaExtractor` | 音高色度：STFT bin 按 MIDI 音高类聚合成 12 维向量 |
+| `MfccExtractor` | MFCC：预加重 + 梅尔滤波器组 + 对数 + DCT-II |
 | `Equalizer` | 均衡器：多段参数均衡，低架/峰值/高架组合 |
 | `BiQuadFilter` | BiQuad 滤波器：低通/高通/带通/带阻/峰值/低架/高架 |
 | `DynamicCompressor` | 压缩器：阈值/压缩比/启音/释放/增益补偿 |
@@ -97,7 +101,20 @@ flowchart LR
     H --> I[按窗平方和归一化输出]
 ```
 
-### 3.4 重采样流程
+### 3.4 特征分析链
+
+```mermaid
+flowchart LR
+    A[float32 单声道] --> B[STFT 分帧]
+    B --> C[StftFrame 复数半谱]
+    C --> D[ChromaExtractor<br/>12 维音高类]
+    C --> E[InstantaneousFeatures<br/>谱平坦度]
+    A --> F[InstantaneousFeatures<br/>ZCR / 自相关]
+    A --> G[Hilbert 解析信号<br/>包络 + 瞬时频率]
+    A --> H[MfccExtractor<br/>梅尔倒谱]
+```
+
+### 3.5 重采样流程
 
 ```mermaid
 flowchart TD
@@ -199,6 +216,10 @@ pipeline.Source = source;   // 上游数据源
 | STFT 合成按逐样本窗平方和归一化 | 不依赖“窗必须满足 COLA”的前提，Hann 任意 hop 与首尾边界都能重建，代价是每样本一次除法 |
 | 变速变调统一走相位声码器 | 原 OLA 实现跨块丢重叠、增益随速度比放大；声码器以相位推进保持音高，且分析/合成可复用同一套 FFT 内核 |
 | 相位声码器逐声道独立处理 | 交错流按声道拆分状态，避免立体声左右声道互相污染；代价是状态内存随声道数线性增长 |
+| STFT 窗长与 FFT 点数分离 | 零填充可加密频率抽样、便于与固定 FFT 管线对齐，但不提高真实分辨率；默认二者相等，保持旧行为 |
+| 频谱帧提供窗增益补偿后的幅度 | 不同窗的相干增益不同，直接比较加窗幅度会失真；`GetAmplitude` 除以窗和，1 kHz 满幅正弦可还原到 0.8 |
+| 色度基于 STFT 近似而非完整 CQT | 复用现有 FFT 内核、零新依赖；低音区频率分辨率有限，严格对数分析留待后续 Constant-Q |
+| MFCC 使用正交 DCT-II | 与 librosa 的倒谱尺度一致，c0 只反映帧能量；滤波器组在构造时预计算，逐帧只做乘加 |
 
 ---
 

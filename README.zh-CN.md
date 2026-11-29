@@ -67,8 +67,11 @@ Nuget：NewLife.Audio
 - 音量控制与增益（线性 / 对数）
 - 多源混音与归一化
 - **FFT** 频谱分析（Cooley-Tukey，Hann/Hamming/Blackman 窗）
-- **STFT** 短时傅里叶分析（分帧 + 窗 + 重叠相加重建，支持流式分帧）
+- **STFT** 短时傅里叶分析（分帧 + 窗 + 零填充 + 重叠相加重建，支持流式分帧）
 - **YIN** 基频检测（频率、置信度与 MIDI 音符号）
+- **Hilbert** 解析信号与瞬时频率（包络、逐样本频率）
+- **瞬时特征**（零交叉率、自相关、谱平坦度）
+- **Chroma** 音高色度（12 维，L2 归一化）与 **MFCC** 梅尔倒谱
 - **均衡器**（10 段图示均衡 + 3 段音调，BiQuad 级联）
 - **BiQuad 滤波器**（RBJ 标准：LP/HP/BP/Notch/Peaking/LowShelf/HighShelf）
 - 动态范围压缩器（软拐点，RMS 包络）

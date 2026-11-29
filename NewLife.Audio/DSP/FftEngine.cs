@@ -50,6 +50,18 @@ internal sealed class FftEngine
     #endregion
 
     #region 方法
+    /// <summary>返回不小于指定长度的最小 2 的幂（最小为 2）</summary>
+    /// <param name="length">所需长度</param>
+    /// <returns>2 的幂</returns>
+    public static Int32 NextPowerOfTwo(Int32 length)
+    {
+        if (length <= 2) return 2;
+
+        var size = 2;
+        while (size < length) size <<= 1;
+        return size;
+    }
+
     /// <summary>实数输入的正向 FFT，输出完整 N 点复数谱</summary>
     /// <param name="input">实数输入缓冲</param>
     /// <param name="inputOffset">输入起始偏移</param>
