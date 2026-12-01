@@ -20,8 +20,8 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.10" />
     <PackageReference Include="Microsoft.Testing.Extensions.TrxReport" Version="2.5.1" />
-    <PackageReference Include="NewLife.IoT" Version="3.1.2026.1022-beta0136" />
-    <PackageReference Include="NewLife.PC" Version="1.0.2026.609" />
+    <PackageReference Include="NewLife.IoT" Version="3.2.2026.1024" />
+    <PackageReference Include="NewLife.PC" Version="1.0.2026.1024" />
     <PackageReference Include="xunit.v3" Version="4.0.2" />
     <!-- 仅测试用的独立 Vorbis 解码器，用于交叉验证编码器互操作性，不进入产品包 -->
     <PackageReference Include="NVorbis" Version="0.10.5" />

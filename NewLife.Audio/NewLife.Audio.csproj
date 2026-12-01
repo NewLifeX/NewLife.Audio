@@ -5,7 +5,7 @@
     <Description>Cross-platform, pure-managed .NET audio library: codecs (G.711/G.722/G.726/ADPCM/Opus/MP3/AAC/FLAC/Vorbis/Speex), device I/O (WaveOut/WASAPI/ASIO), DSP effects, speech processing (VAD/AEC/AGC/NS), container formats (WAV/Ogg/MP4/FLAC) and streaming (RTP/RTSP/HTTP/WebSocket). NativeAOT-ready, with built-in runtime localization for 31 languages; targets 4 frameworks from .NET Framework 4.6.1 to .NET 8.</Description>
     <Company>新生命开发团队</Company>
     <Copyright>©2002-2026 新生命开发团队</Copyright>
-    <VersionPrefix>1.3</VersionPrefix>
+    <VersionPrefix>1.4</VersionPrefix>
     <VersionSuffix>$([System.DateTime]::Now.ToString(`yyyy.MMdd`))</VersionSuffix>
     <Version>$(VersionPrefix).$(VersionSuffix)</Version>
     <FileVersion>$(Version)</FileVersion>
@@ -30,7 +30,7 @@
     <RepositoryUrl>https://github.com/NewLifeX/NewLife.Audio</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageTags>音频;Audio;PCM;G711;G722;G726;ADPCM;Opus;MP3;AAC;FLAC;Vorbis;Speex;DSP;VAD;AEC;AGC;NS;RTP;RTSP;新生命团队;NewLife;$(AssemblyName)</PackageTags>
-    <PackageReleaseNotes>运行时多语言词表扩展到 31 种语言并对齐 NewLife.Core 12，程序集标题与描述同步本地化；全面适配 NativeAOT，AOT 冒烟覆盖 19 项检查与多平台矩阵；新增 Android/iOS 移动端与 riscv64/s390x 指令集冒烟；统一多 TFM 程序集版本并接入二进制兼容门禁；修复 FLAC 36 位总采样数符号扩展与除零、RTP 序列号回绕死锁、容器探测后未复位流位置导致 PCM 丢首字节；测试迁移 xunit v3，315 个单元测试全部通过</PackageReleaseNotes>
+    <PackageReleaseNotes>新增 STFT、YIN、Hilbert、色度、MFCC、常Q变换、起音检测与 DTW 对齐等高级 DSP 分析能力；相位声码器支持相位锁定并增强音高跟踪；录音、播放与转码门面支持跳转、PCM 观察事件、流式读取和并发保护；WASAPI 支持端点音量控制，Linux 补齐 ALSA 后端与自动设备匹配；新增 WebSocket 流式 TTS 与局域网播报示例；修复首读超时、首轮采集停采、并发播放、M4A/Ogg 播放及 FLAC 兼容问题；补充真机音频硬件与跨架构编解码门禁</PackageReleaseNotes>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <EmbedUntrackedSources>true</EmbedUntrackedSources>
@@ -44,7 +44,7 @@
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
-    <PackageReference Include="NewLife.Core" Version="12.0.2026.1024" />
+    <PackageReference Include="NewLife.Core" Version="12.1.2026.1201" />
   </ItemGroup>
 
   <ItemGroup>
