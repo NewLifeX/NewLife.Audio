@@ -378,6 +378,7 @@ public static class InteropExtensions
     /// <summary>将对象序列化为字节数组</summary>
     /// <param name="structObj">待序列化的对象</param>
     /// <returns>对象的字节表示</returns>
+    [UnconditionalSuppressMessage("AOT", "IL3050", Justification = "FaacEncoder 仅为兼容保留并已标记 [Obsolete]；AAC 编解码主链路不再使用该路径，下一主版本移除")]
     public static Byte[] StructToBytes(Object structObj)
     {
         var size = Marshal.SizeOf(structObj);
@@ -388,13 +389,17 @@ public static class InteropExtensions
     /// <param name="structObj">待序列化的对象</param>
     /// <param name="size">序列化长度</param>
     /// <returns>对象的字节表示</returns>
+    [UnconditionalSuppressMessage("AOT", "IL3050", Justification = "FaacEncoder 仅为兼容保留并已标记 [Obsolete]；AAC 编解码主链路不再使用该路径，下一主版本移除")]
     public static Byte[] StructToBytes(Object structObj, Int32 size)
     {
         Byte[] buffer2;
         var ptr = Marshal.AllocHGlobal(size);
         try
         {
+            // 泛型重载需要编译期类型，Object 入参只能走非泛型路线；这里按需封送说明（IL3050）。
+            // 仅服务于已标记 [Obsolete] 的 libfaac 路径，下一主版本移除 FaacEncoder 时一并删除。
             Marshal.StructureToPtr(structObj, ptr, false);
+
             var destination = new Byte[size];
             Marshal.Copy(ptr, destination, 0, size);
             buffer2 = destination;

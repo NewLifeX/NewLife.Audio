@@ -1,5 +1,7 @@
 using System;
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
+using NewLife.Log;
 
 namespace NewLife.Audio.Devices;
 
@@ -59,7 +61,7 @@ public sealed class AudioDeviceWatcher : IDisposable
     private IntPtr _callback;
     private Boolean _disposed;
 
-    /// <summary>是否支持热插拔通知（仅 Windows）</summary>
+    /// <summary>是否支持热插拔通知（仅 Windows，且 COM 注册成功）</summary>
     public Boolean IsSupported { get; }
 
     /// <summary>是否已注册成功</summary>
@@ -69,6 +71,10 @@ public sealed class AudioDeviceWatcher : IDisposable
     public event EventHandler<AudioDeviceChangeEventArgs> Changed;
 
     /// <summary>构造并注册设备通知</summary>
+    /// <remarks>
+    /// COM 接口封送（<see cref="Marshal.GetComInterfaceForObject(Object, Type)"/>）在裁剪/AOT 下可能失败，
+    /// 此时 <see cref="IsSupported"/> 置为 false 并记录一次告警，不影响播放/采集主链路。
+    /// </remarks>
     public AudioDeviceWatcher()
     {
         IsSupported = AudioDriverFactory.IsWindows;
@@ -78,14 +84,34 @@ public sealed class AudioDeviceWatcher : IDisposable
         {
             _enumerator = WasapiInterop.CreateEnumerator();
             _client = new NotificationClient(this);
-            _callback = Marshal.GetComInterfaceForObject(_client, typeof(IMMNotificationClient));
-            if (_enumerator.RegisterEndpointNotificationCallback(_callback) != 0) DisposeCallback();
+            _callback = GetComInterface(_client, typeof(IMMNotificationClient));
+            if (_callback == IntPtr.Zero || _enumerator.RegisterEndpointNotificationCallback(_callback) != 0) DisposeCallback();
         }
-        catch
+        catch (Exception ex)
         {
-            // 注册失败时退化为不支持，不影响调用方
+            // 注册失败时退化为不支持，不影响调用方；记录一次告警便于区分“平台无热插拔”与“COM 封送失败”
             IsSupported = false;
             DisposeCallback();
+            XTrace.WriteException(ex);
+        }
+    }
+
+    /// <summary>获取托管对象对应的 COM 接口指针</summary>
+    /// <param name="instance">托管 COM 对象</param>
+    /// <param name="interfaceType">目标 COM 接口类型</param>
+    /// <returns>接口指针；在裁剪/AOT 禁止非托管封送时返回零</returns>
+    /// <remarks>NativeAOT 下 <see cref="Marshal.GetComInterfaceForObject(Object, Type)"/> 可能抛出 <see cref="NotSupportedException"/>，
+    /// 这里转成零指针，让热插拔通知静默不可用，而播放/采集照常工作。</remarks>
+    [UnconditionalSuppressMessage("AOT", "IL3050", Justification = "COM 对象封送，NativeAOT 可能不支持；失败时返回零指针并退化为无热插拔通知，不影响主链路")]
+    private static IntPtr GetComInterface(Object instance, Type interfaceType)
+    {
+        try
+        {
+            return Marshal.GetComInterfaceForObject(instance, interfaceType);
+        }
+        catch (Exception)
+        {
+            return IntPtr.Zero;
         }
     }
 

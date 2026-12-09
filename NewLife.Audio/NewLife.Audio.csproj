@@ -15,6 +15,10 @@
     <AssemblyVersion>$(VersionPrefix).$(BuildNumber).65534</AssemblyVersion>
     <OutputPath>..\Bin</OutputPath>
     <GenerateDocumentationFile>True</GenerateDocumentationFile>
+    <!-- 仅在 net8.0 启用裁剪/AOT 分析器，低版本 TFM 的 BCL 无相应分析能力。
+         TrimmerSingleWarn=false 让每条 IL2xxx/IL3xxx 单独报告，避免一个 RID 只留一条折叠告警。 -->
+    <IsAotCompatible Condition="'$(TargetFramework)' == 'net8.0'">true</IsAotCompatible>
+    <TrimmerSingleWarn Condition="'$(TargetFramework)' == 'net8.0'">false</TrimmerSingleWarn>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
     <SignAssembly>True</SignAssembly>

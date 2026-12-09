@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 using NewLife;
 using NewLife.Audio.DSP;
@@ -264,15 +265,38 @@ internal static class WasapiInterop
 
     /// <summary>创建设备枚举器</summary>
     /// <returns>设备枚举器</returns>
-    /// <exception cref="PlatformNotSupportedException">非 Windows 平台</exception>
+    /// <exception cref="PlatformNotSupportedException">非 Windows 平台，或系统未注册 MMDevice COM 组件</exception>
+    /// <remarks>
+    /// 通过 CLSID 激活 COM 对象，属于反射式创建（IL2072），且依赖系统注册表。
+    /// NativeAOT 下该路径可能因缺少 COM 激活信息而失败，此时抛出带诊断信息的 <see cref="PlatformNotSupportedException"/>，
+    /// 调用方应改用 WAVE 设备或自行注入设备后端，而不是依赖本路径。
+    /// </remarks>
+    [UnconditionalSuppressMessage("Trimming", "IL2072", Justification = "COM 类由系统注册表提供，不在托管程序集内，裁剪分析器无法跟踪；失败时已抛出可诊断异常")]
     public static IMMDeviceEnumerator CreateEnumerator()
     {
         if (!WasapiDriver.IsPlatformSupported) throw new PlatformNotSupportedException(L.T("No audio backend is available."));
 
-        var type = Type.GetTypeFromCLSID(CLSID_MMDeviceEnumerator);
+        Type type;
+        try
+        {
+            type = Type.GetTypeFromCLSID(CLSID_MMDeviceEnumerator);
+        }
+        catch (Exception ex)
+        {
+            throw new PlatformNotSupportedException(L.T("Failed to activate the WASAPI device enumerator: {0}", ex.Message), ex);
+        }
         if (type == null) throw new PlatformNotSupportedException(L.T("No audio backend is available."));
 
-        var instance = Activator.CreateInstance(type);
+        Object instance;
+        try
+        {
+            instance = Activator.CreateInstance(type);
+        }
+        catch (Exception ex)
+        {
+            throw new PlatformNotSupportedException(L.T("Failed to activate the WASAPI device enumerator: {0}", ex.Message), ex);
+        }
+
         return instance as IMMDeviceEnumerator
             ?? throw new PlatformNotSupportedException(L.T("No audio backend is available."));
     }

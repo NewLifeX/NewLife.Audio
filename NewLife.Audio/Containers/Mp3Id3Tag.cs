@@ -486,8 +486,22 @@ internal static class Mp3Id3Tag
             1 => System.Text.Encoding.Unicode.GetString(data, offset, size),
             2 => System.Text.Encoding.BigEndianUnicode.GetString(data, offset, size),
             3 => System.Text.Encoding.UTF8.GetString(data, offset, size),
-            _ => System.Text.Encoding.GetEncoding(28591).GetString(data, offset, size),
+            _ => DecodeLatin1(data, offset, size),
         };
+    }
+
+    /// <summary>按 ISO-8859-1 解码单字节文本</summary>
+    /// <param name="data">数据缓冲</param>
+    /// <param name="offset">起始偏移</param>
+    /// <param name="size">字节数</param>
+    /// <returns>解码文本</returns>
+    /// <remarks>ID3v2 未声明编码（encoding=0）时正文为 ISO-8859-1，每个字节直接映射为一个码位。
+    /// 不调用 <c>Encoding.GetEncoding(28591)</c>，避免 NativeAOT / 不变全球化下编码提供程序缺失抛异常。</remarks>
+    private static String DecodeLatin1(Byte[] data, Int32 offset, Int32 size)
+    {
+        var chars = new Char[size];
+        for (var i = 0; i < size; i++) chars[i] = (Char)data[offset + i];
+        return new String(chars);
     }
     #endregion
 

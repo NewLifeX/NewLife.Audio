@@ -1,8 +1,10 @@
 using System.Collections;
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using NewLife.Audio.DSP;
+using NewLife.Log;
 
 namespace NewLife.Audio.Tts;
 
@@ -17,6 +19,7 @@ public sealed class SystemSpeechEngine : TtsEngineBase, ITtsSpeaker
     private const String TypeName = "System.Speech.Synthesis.SpeechSynthesizer";
 
     private static readonly Object _typeLock = new();
+    [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)]
     private static Type _type;
     private static Boolean _typeResolved;
 
@@ -266,14 +269,23 @@ public sealed class SystemSpeechEngine : TtsEngineBase, ITtsSpeaker
         {
             if (_synth != null) return _synth;
 
-            var type = ResolveType();
-            if (type == null)
+            if (ResolveType() == null)
                 throw new NotSupportedException(L.T("System.Speech is not available. On .NET Core/.NET 5+ add the System.Speech NuGet package on Windows."));
 
-            var synth = Activator.CreateInstance(type);
+            // 合成器由 System.Speech 程序集提供，不在本程序集内，裁剪分析器无法跟踪其无参构造
+            var synth = CreateSynth();
             _synth = synth;
             return synth;
         }
+    }
+
+    [UnconditionalSuppressMessage("AOT", "IL2072", Justification = "类型来自 System.Speech 程序集，不在本程序集内；解析失败时 IsAvailable 为 false，属明确降级契约")]
+    private static Object CreateSynth()
+    {
+        var type = _type;
+        if (type == null) return null;
+
+        return Activator.CreateInstance(type);
     }
 
     private static Type ResolveType()
@@ -284,20 +296,15 @@ public sealed class SystemSpeechEngine : TtsEngineBase, ITtsSpeaker
         {
             if (_typeResolved) return _type;
 
+            // AOT/裁剪下 System.Speech 可能被裁掉或无法直接加载，此时按“不可用”处理并记录一次告警
             try
             {
-                _type = Type.GetType(TypeName + ", System.Speech");
-                if (_type == null) _type = Type.GetType(TypeName);
-
-                if (_type == null)
-                {
-                    var assembly = Assembly.Load("System.Speech");
-                    _type = assembly?.GetType(TypeName);
-                }
+                ResolveCore();
             }
-            catch
+            catch (Exception ex)
             {
                 _type = null;
+                XTrace.WriteException(ex);
             }
 
             _typeResolved = true;
@@ -305,6 +312,21 @@ public sealed class SystemSpeechEngine : TtsEngineBase, ITtsSpeaker
         }
     }
 
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "System.Speech 由调用方通过包引用提供；裁剪/原生 AOT 下解析失败即返回 null，IsAvailable 为 false，属明确降级契约")]
+    [UnconditionalSuppressMessage("AOT", "IL2074", Justification = "System.Speech 由调用方通过包引用提供；裁剪/原生 AOT 下解析失败即返回 null，IsAvailable 为 false，属明确降级契约")]
+    private static void ResolveCore()
+    {
+        _type = Type.GetType(TypeName + ", System.Speech");
+        if (_type == null) _type = Type.GetType(TypeName);
+
+        if (_type == null)
+        {
+            var assembly = Assembly.Load("System.Speech");
+            _type = assembly?.GetType(TypeName);
+        }
+    }
+
+    [UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "反射目标来自 System.Speech 程序集，不在本程序集内；解析失败时 IsAvailable 为 false，不会进入本方法")]
     private static Object Invoke(Object target, String name, params Object[] args)
     {
         if (target == null) throw new ObjectDisposedException(nameof(SystemSpeechEngine));
