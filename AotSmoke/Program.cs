@@ -432,6 +432,54 @@ Run("多语言 未知语言回退英文", () =>
     }
 });
 
+// 契约：AOT 下系统语音反射目标可能被裁掉，探测必须返回 false 而不抛异常
+Run("TTS 系统语音探测在 AOT 下不抛异常", () =>
+{
+    var engine = new NewLife.Audio.Tts.SystemSpeechEngine();
+    _ = engine.IsAvailable;
+});
+
+// 契约：COM 设备后端在 AOT 下可能无法激活，必须抛出可诊断的“平台不支持”而不是崩溃
+Run("WASAPI 设备在 AOT 下明确降级", () =>
+{
+    if (!NewLife.Audio.Devices.WasapiDriver.IsPlatformSupported) return;
+
+    try
+    {
+        new NewLife.Audio.Devices.WasapiDriver().EnumerateDevices();
+    }
+    catch (PlatformNotSupportedException)
+    {
+        // 设计内降级
+    }
+});
+
+// ID3v2.3 标签未声明编码（encoding=0）时正文为 ISO-8859-1，AOT/不变全球化下必须能读出文本
+Run("ID3 标签 ISO-8859-1 文本在 AOT 下可读", () =>
+{
+    static Byte[] SyncSafe(Int32 v) => [(Byte)((v >> 21) & 0x7F), (Byte)((v >> 14) & 0x7F), (Byte)((v >> 7) & 0x7F), (Byte)(v & 0x7F)];
+
+    var title = "Caf\u00e9 M\u00fcller";                        // ISO-8859-1 特有字符
+    var titleBytes = new Byte[title.Length];
+    for (var i = 0; i < title.Length; i++) titleBytes[i] = (Byte)title[i];
+
+    var frame = new Byte[10 + 1 + titleBytes.Length];
+    Encoding.ASCII.GetBytes("TIT2", 0, 4, frame, 0);
+    var size = 1 + titleBytes.Length;
+    frame[4] = (Byte)(size >> 24); frame[5] = (Byte)(size >> 16); frame[6] = (Byte)(size >> 8); frame[7] = (Byte)size;
+    frame[10] = 0;                                             // 编码 0 = ISO-8859-1
+    Array.Copy(titleBytes, 0, frame, 11, titleBytes.Length);
+
+    var tag = new Byte[10 + frame.Length];
+    tag[0] = (Byte)'I'; tag[1] = (Byte)'D'; tag[2] = (Byte)'3';
+    tag[3] = 3; tag[4] = 0;
+    Array.Copy(SyncSafe(frame.Length), 0, tag, 6, 4);
+    Array.Copy(frame, 0, tag, 10, frame.Length);
+
+    using var reader = new Mp3FileReader(new MemoryStream(tag));
+    if (reader.Metadata.Title != title) throw new Exception($"标题解码不一致: {reader.Metadata.Title}");
+});
+
 // ---- 汇总 ----
 var failed = results.Count(r => !r.Ok);
 Console.WriteLine();
